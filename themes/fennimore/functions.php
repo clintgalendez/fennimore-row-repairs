@@ -38,3 +38,14 @@ add_action(
 		}
 	}
 );
+
+// Search and link previews get the shop's tagline (or a page's excerpt) as the description.
+add_action(
+	'wp_head',
+	static function () {
+		$description = is_singular() && has_excerpt() ? get_the_excerpt() : get_bloginfo( 'description' );
+		if ( '' !== $description ) {
+			printf( '<meta name="description" content="%s">' . "\n", esc_attr( wp_strip_all_tags( $description ) ) );
+		}
+	}
+);
