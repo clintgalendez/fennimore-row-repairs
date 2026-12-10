@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<ruleset name="Fennimore">
+	<description>WordPress Coding Standards for the plugin and theme.</description>
+	<file>plugins</file>
+	<file>themes</file>
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<!-- Standard @wordpress/scripts asset manifests. -->
+	<exclude-pattern>*.asset.php</exclude-pattern>
+	<arg name="extensions" value="php"/>
+	<arg name="cache" value=".phpcs-cache"/>
+	<arg value="sp"/>
+	<config name="testVersion" value="8.1-"/>
+	<config name="minimum_wp_version" value="6.5"/>
+
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="fennimore-repairs"/>
+				<element value="fennimore"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="FennimoreRepairs"/>
+				<element value="fennimore"/>
+			</property>
+		</properties>
+	</rule>
+	<!-- Class files are named class-*.php; test files follow PHPUnit naming. -->
+	<rule ref="WordPress.Files.FileName.InvalidClassFileName">
+		<exclude-pattern>*/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.Files.FileName.NotHyphenatedLowercase">
+		<exclude-pattern>*/tests/*</exclude-pattern>
+	</rule>
+</ruleset>

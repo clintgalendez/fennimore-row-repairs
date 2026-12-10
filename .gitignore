@@ -1,0 +1,21 @@
+# Secrets: never commit
+.env
+.env.*
+*.env
+secrets.*
+*.pem
+*.key
+.wasmer/
+.wp-env.override.json
+
+# Dependencies and build output
+/vendor/
+/node_modules/
+/dist/
+.phpunit.result.cache
+.phpcs-cache
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

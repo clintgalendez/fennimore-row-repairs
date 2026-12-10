@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<phpunit bootstrap="plugins/fennimore-repairs/tests/bootstrap.php" colors="true" beStrictAboutTestsThatDoNotTestAnything="true">
+	<testsuites>
+		<testsuite name="fennimore-repairs">
+			<directory suffix="Test.php">plugins/fennimore-repairs/tests</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

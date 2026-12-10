@@ -1,0 +1,17 @@
+{
+	"name": "fennimore-row-repairs",
+	"private": true,
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"env:start": "wp-env start",
+		"env:stop": "wp-env stop",
+		"test:php": "wp-env run tests-cli --env-cwd=wp-content/fennimore-src vendor/bin/phpunit",
+		"validate:theme-json": "node bin/validate-theme-json.mjs"
+	},
+	"devDependencies": {
+		"@wordpress/env": "^10.0.0",
+		"ajv": "^8.17.1",
+		"ajv-formats": "^3.0.1",
+		"playwright": "^1.65.2"
+	}
+}

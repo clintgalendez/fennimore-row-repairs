@@ -1,0 +1,22 @@
+{
+	"name": "clintgalendez/fennimore-row-repairs",
+	"description": "Repair-tracking plugin and block theme for a fictional repair shop.",
+	"type": "project",
+	"license": "GPL-2.0-or-later",
+	"require-dev": {
+		"phpunit/phpunit": "^9.6",
+		"yoast/phpunit-polyfills": "^4.0",
+		"wp-coding-standards/wpcs": "^3.1",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0"
+	},
+	"config": {
+		"allow-plugins": { "dealerdirect/phpcodesniffer-composer-installer": true },
+		"platform": { "php": "8.1" }
+	},
+	"scripts": {
+		"lint": "find plugins themes -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null",
+		"phpcs": "phpcs",
+		"test": "phpunit"
+	}
+}

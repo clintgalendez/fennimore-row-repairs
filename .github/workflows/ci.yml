@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: PHP lint, PHPCS, theme.json
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - name: PHP lint
+        run: composer lint
+      - name: PHPCS (WordPress Coding Standards)
+        run: vendor/bin/phpcs -q --report=full
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: theme.json schema + token check
+        run: npm run validate:theme-json
+
+  wordpress:
+    name: PHPUnit + smoke test (wp-env)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Boot WordPress
+        run: npx wp-env start
+      - name: PHPUnit
+        run: npm run test:php
+      - name: Smoke test
+        run: bash bin/smoke.sh
+
+  secrets:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --no-banner --redact --exit-code 1
+
+  deploy:
+    name: Deploy to Wasmer Edge (wp-content volume)
+    needs: [static, wordpress, secrets]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://fennimore-row-repairs.wasmer.app
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Wasmer CLI and rclone
+        run: |
+          curl -sSfL https://get.wasmer.io | sh
+          echo "$HOME/.wasmer/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Sync plugin and theme into the volume
+        env:
+          WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
+        run: bin/deploy-volume.sh
+      - name: Verify the live site serves this commit's files, whole
+        run: |
+          # Static files are compared byte for byte. functions.php is not served
+          # as a file, so the front page answering 200 shows the PHP parsed.
+          for f in themes/fennimore/style.css themes/fennimore/theme.json plugins/fennimore-repairs/blocks/repair-lookup/view.js; do
+            want=$(sha256sum "$f" | cut -d' ' -f1); ok=
+            for i in 1 2 3 4 5 6; do
+              got=$(curl -fsS "https://fennimore-row-repairs.wasmer.app/wp-content/${f}?v=${GITHUB_SHA}-$i" | sha256sum | cut -d' ' -f1) || true
+              [ "$got" = "$want" ] && { ok=1; break; }
+              sleep 10
+            done
+            [ -n "$ok" ] || { echo "Live $f does not match this commit" >&2; exit 1; }
+            echo "Live $f matches"
+          done
+          curl -fsS -o /dev/null https://fennimore-row-repairs.wasmer.app/ && echo "Front page 200"
+      - name: Live lookup answers "no match" (not "rate limited") from this runner
+        # A 429 here means another client's attempts counted against this runner:
+        # the per-client rate limit is not seeing real client addresses.
+        run: |
+          U=https://fennimore-row-repairs.wasmer.app
+          token=$(curl -fsS "$U/track-my-repair/" | grep -o 'data-token="[^"]*"' | head -1 | cut -d'"' -f2)
+          code=$(curl -sS -o body.json -w '%{http_code}' -X POST "$U/wp-json/fennimore/v1/lookup" \
+            -H 'Content-Type: application/json' \
+            --data "{\"code\":\"FR-ZZZZ-ZZZZ\",\"last4\":\"0000\",\"token\":\"$token\"}")
+          cat body.json; echo
+          [ "$code" = 404 ] && grep -q frr_no_match body.json
